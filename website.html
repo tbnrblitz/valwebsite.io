@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wall Breaker</title>
+  <style>
+    @font-face {
+      font-family: "Manga temple";
+      src: url("mangat.ttf") format("truetype");
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      background-image: url('valback.png');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      cursor: default;
+    }
+
+    body.state-1 {
+      background-image: url('valback1.png');
+    }
+
+    body.state-2 {
+      background-image: url('valback1.png');
+    }
+
+    body.titan-revealed {
+      background-image: url('valback2.png');
+    }
+
+    body.titan-phase-1 {
+      background-image: url('valback3.png');
+    }
+
+    body.titan-phase-2 {
+      background-image: url('valback4.png');
+    }
+
+    body.titan-phase-3 {
+      background-image: url('valback5.png');
+    }
+
+    .wall-hotspot {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 35vw;
+      height: 40vh;
+      cursor: pointer;
+      z-index: 1;
+    }
+
+    body.titan-revealed .wall-hotspot {
+      pointer-events: none;
+      cursor: default;
+    }
+
+    .scroll {
+      position: fixed;
+      left: 50%;
+      top: 40%;
+      width: 80px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 2;
+      transform: translate(-50%, -50%);
+    }
+
+    .scroll.blasted {
+      animation: scroll-explode 0.22s cubic-bezier(0.24, 0.85, 0.42, 1.25) forwards;
+    }
+
+    .scroll.landed {
+      left: 20%;
+      top: auto;
+      bottom: 8%;
+      opacity: 1;
+      pointer-events: auto;
+      cursor: pointer;
+      transform: translate(-50%, 0);
+    }
+
+    @keyframes scroll-explode {
+      0% {
+        transform: translate(-50%, -50%) scale(0.65) rotate(0deg);
+        opacity: 0;
+        filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0.0));
+      }
+      25% {
+        opacity: 1;
+        transform: translate(-50%, -55%) scale(1.08) rotate(-6deg);
+        filter: drop-shadow(0 0 18px rgba(255, 255, 255, 1));
+      }
+      65% {
+        transform: translate(-25%, -35%) scale(1.02) rotate(-14deg);
+        filter: drop-shadow(0 0 9px rgba(255, 255, 255, 0.7));
+      }
+      100% {
+        transform: translate(-120%, 40%) scale(0.98) rotate(-22deg);
+        opacity: 1;
+        filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.7));
+      }
+    }
+
+    .scroll-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 3;
+    }
+
+    .scroll-overlay.visible {
+      display: flex;
+    }
+
+    .scroll-dialog {
+      max-width: 420px;
+      padding: 1.5rem 1.75rem 1.4rem;
+      background: #ffffff url('scrolltexture.jpg') center/cover;
+      border-radius: 4px;
+      border: 3px solid #000000;
+      box-shadow: 8px 8px 0 #000000;
+      font-family: "Courier New", monospace;
+      color: #000000;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .scroll-dialog::before,
+    .scroll-dialog::after {
+      content: "";
+      position: absolute;
+      inset: 4px;
+      background-image:
+        linear-gradient(135deg, rgba(0, 0, 0, 0.07) 25%, transparent 25%, transparent 50%, rgba(0, 0, 0, 0.07) 50%, rgba(0, 0, 0, 0.07) 75%, transparent 75%, transparent);
+      background-size: 8px 8px;
+      mix-blend-mode: multiply;
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .scroll-dialog::after {
+      inset: 0;
+      opacity: 0.12;
+      filter: none;
+    }
+
+    .scroll-text {
+      position: relative;
+      font-size: 1.1rem;
+      line-height: 1.5;
+      margin-bottom: 1.75rem;
+      z-index: 1;
+    }
+
+    .scroll-buttons {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      gap: 1rem;
+      z-index: 1;
+    }
+
+    .scroll-button {
+      padding: 0.5rem 1.4rem;
+      border-radius: 0;
+      border: 2px solid #000000;
+      background: #ffffff;
+      color: #000000;
+      font-family: "Courier New", monospace;
+      font-size: 0.85rem;
+      cursor: pointer;
+      box-shadow: 4px 4px 0 #000000;
+      transition: transform 0.05s ease, box-shadow 0.05s ease, background 0.05s ease;
+      min-width: 90px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .scroll-button:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 6px 6px 0 #000000;
+      background: #f3f3f3;
+    }
+
+    .scroll-button:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 #000000;
+      background: #e0e0e0;
+    }
+
+    .scroll-button.no {
+      background: #f8f8f8;
+    }
+
+    .scroll-button.no:hover {
+      background: #ececec;
+    }
+
+    .levi-container {
+      position: fixed;
+      right: 10%;
+      bottom: 5%;
+      display: none;
+      align-items: flex-end;
+      gap: 0.75rem;
+      z-index: 3;
+      transform: translateX(120%) translateY(0%);
+    }
+
+    .levi-container.visible {
+      display: flex;
+      animation: levi-slide-in 0.7s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+    }
+
+    @keyframes levi-slide-in {
+      0% {
+        transform: translateX(120%) translateY(0%);
+      }
+      15% {
+        transform: translateX(10%) translateY(0%);
+      }
+      100% {
+        transform: translateX(0%) translateY(0%);
+      }
+    }
+
+    .levi-container.attack {
+      animation: levi-attack 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes levi-attack {
+      0% {
+        transform: translateX(0%) translateY(0%);
+      }
+      30% {
+        transform: translateX(-40vw) translateY(-45vh);
+      }
+      55% {
+        transform: translateX(-39vw) translateY(-44vh);
+      }
+      100% {
+        transform: translateX(0%) translateY(0%);
+      }
+    }
+
+    .levi-image {
+      height: 180px;
+      max-height: 35vh;
+      cursor: pointer;
+    }
+
+    .levi-dialogue-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 4;
+      animation: fade-in 0.2s ease-out;
+    }
+
+    .levi-dialogue-overlay.visible {
+      display: flex;
+    }
+
+    @keyframes fade-in {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    .levi-dialogue-content {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2rem;
+      max-width: 90vw;
+      max-height: 90vh;
+    }
+
+    .levi-portrait {
+      width: 200px;
+      height: 200px;
+      object-fit: cover;
+      object-position: center top;
+      border-radius: 50%;
+      border: 4px solid rgba(255, 255, 255, 0.3);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      animation: portrait-appear 0.3s ease-out;
+    }
+
+    @keyframes portrait-appear {
+      from {
+        transform: scale(0.8);
+        opacity: 0;
+      }
+      to {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+
+    .speech-bubble {
+      width: 500px;
+      max-width: 80vw;
+      height: auto;
+      animation: bubble-appear 0.3s ease-out 0.1s both;
+    }
+
+    @keyframes bubble-appear {
+      from {
+        transform: scale(0.9);
+        opacity: 0;
+      }
+      to {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+
+    .speech-bubble-text {
+      position: absolute;
+      top: 40%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 70%;
+      text-align: center;
+      font-family: "Manga temple", "Arial", sans-serif;
+      font-size: 1.5rem;
+      color: #000000;
+      line-height: 1.4;
+      z-index: 1;
+    }
+
+    .speech-bubble-wrapper {
+      position: relative;
+      display: inline-block;
+    }
+
+    .heart {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 200px;
+      height: auto;
+      display: none;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 5;
+      cursor: pointer;
+    }
+
+    .heart.visible {
+      display: block;
+      opacity: 1;
+      pointer-events: auto;
+      animation: heart-appear 0.5s ease-out forwards;
+    }
+
+    @keyframes heart-appear {
+      0% {
+        transform: translate(-50%, -50%) scale(0);
+        opacity: 0;
+      }
+      50% {
+        transform: translate(-50%, -50%) scale(1.2);
+      }
+      100% {
+        transform: translate(-50%, -50%) scale(1);
+        opacity: 1;
+      }
+    }
+
+    body.titan-defeated .wall-hotspot {
+      pointer-events: none;
+      cursor: default;
+    }
+
+    body.titan-defeated .scroll {
+      pointer-events: none;
+      cursor: default;
+    }
+
+  </style>
+</head>
+<body>
+  <div class="wall-hotspot" id="wallHotspot" title="Click the wall..."></div>
+
+  <img src="scroll.png" alt="Ancient scroll" class="scroll" id="scrollItem">
+
+  <div class="levi-container" id="leviContainer">
+    <img src="levi.png" alt="Levi" class="levi-image">
+  </div>
+
+  <div class="scroll-overlay" id="scrollOverlay">
+    <div class="scroll-dialog">
+      <div class="scroll-text">
+        Will you be my valentine, and help me defeat this titan?
+      </div>
+      <div class="scroll-buttons">
+        <button class="scroll-button yes" id="btnYes">Yes</button>
+        <button class="scroll-button no" id="btnNo">No</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="levi-dialogue-overlay" id="leviDialogueOverlay">
+    <div class="levi-dialogue-content">
+      <img src="levi.png" alt="Levi portrait" class="levi-portrait">
+      <div class="speech-bubble-wrapper">
+        <img src="speechbubble.png" alt="Speech bubble" class="speech-bubble">
+        <div class="speech-bubble-text" id="speechBubbleText">
+          Where are these titans coming from?
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <img src="heart.png" alt="Heart" class="heart" id="heart">
+
+  <script>
+    const body = document.body;
+    const hotspot = document.getElementById('wallHotspot');
+    const scrollItem = document.getElementById('scrollItem');
+    const scrollOverlay = document.getElementById('scrollOverlay');
+    const btnYes = document.getElementById('btnYes');
+    const btnNo = document.getElementById('btnNo');
+    const leviContainer = document.getElementById('leviContainer');
+    const leviDialogueOverlay = document.getElementById('leviDialogueOverlay');
+    const leviImage = document.querySelector('.levi-image');
+    const speechBubbleText = document.getElementById('speechBubbleText');
+    const heart = document.getElementById('heart');
+
+    let clickCount = 0;
+    let scrollCollected = false;
+    let titanDefeated = false;
+
+    function playMiningSound() {
+      try {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const now = audioContext.currentTime;
+
+        // Metallic clank / pickaxe hit
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        osc.connect(gain);
+        gain.connect(audioContext.destination);
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(800, now);
+        osc.frequency.exponentialRampToValueAtTime(200, now + 0.08);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+        osc.start(now);
+        osc.stop(now + 0.15);
+
+        // Second hit (slight delay)
+        const osc2 = audioContext.createOscillator();
+        const gain2 = audioContext.createGain();
+        osc2.connect(gain2);
+        gain2.connect(audioContext.destination);
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(600, now + 0.12);
+        osc2.frequency.exponentialRampToValueAtTime(150, now + 0.2);
+        gain2.gain.setValueAtTime(0, now);
+        gain2.gain.linearRampToValueAtTime(0.2, now + 0.12);
+        gain2.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
+        osc2.start(now + 0.12);
+        osc2.stop(now + 0.28);
+      } catch (e) {
+        console.warn('Audio not available:', e);
+      }
+    }
+
+    function playBreakSound() {
+      try {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const now = audioContext.currentTime;
+
+        // Short, sharp mining/break hit
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        osc.connect(gain);
+        gain.connect(audioContext.destination);
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(700, now);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 0.09);
+        gain.gain.setValueAtTime(0.35, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+        osc.start(now);
+        osc.stop(now + 0.2);
+
+        // Little debris noise
+        const bufferSize = audioContext.sampleRate * 0.12;
+        const buffer = audioContext.createBuffer(1, bufferSize, audioContext.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          const decay = Math.exp(-i / (bufferSize * 0.3));
+          data[i] = (Math.random() * 2 - 1) * decay * 0.6;
+        }
+        const noise = audioContext.createBufferSource();
+        noise.buffer = buffer;
+        const noiseGain = audioContext.createGain();
+        noiseGain.gain.setValueAtTime(0.25, now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+        noise.connect(noiseGain);
+        noiseGain.connect(audioContext.destination);
+        noise.start(now);
+      } catch (e) {
+        console.warn('Audio not available:', e);
+      }
+    }
+
+    function playTitanSound() {
+      try {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const now = audioContext.currentTime;
+
+        // Low growl
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        osc.connect(gain);
+        gain.connect(audioContext.destination);
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(80, now);
+        osc.frequency.exponentialRampToValueAtTime(200, now + 0.15);
+        osc.frequency.exponentialRampToValueAtTime(60, now + 0.5);
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(0.25, now + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+        osc.start(now);
+        osc.stop(now + 0.6);
+
+        // Sharp attack noise
+        const bufferSize = audioContext.sampleRate * 0.2;
+        const buffer = audioContext.createBuffer(1, bufferSize, audioContext.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.1));
+        }
+        const noise = audioContext.createBufferSource();
+        noise.buffer = buffer;
+        const noiseGain = audioContext.createGain();
+        noiseGain.gain.setValueAtTime(0.15, now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+        noise.connect(noiseGain);
+        noiseGain.connect(audioContext.destination);
+        noise.start(now);
+      } catch (e) {
+        console.warn('Audio not available:', e);
+      }
+    }
+
+    function playSlashSound() {
+      try {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const now = audioContext.currentTime;
+
+        // Sharp whoosh/slash sound
+        const osc1 = audioContext.createOscillator();
+        const gain1 = audioContext.createGain();
+        osc1.connect(gain1);
+        gain1.connect(audioContext.destination);
+        osc1.type = 'sawtooth';
+        osc1.frequency.setValueAtTime(400, now);
+        osc1.frequency.exponentialRampToValueAtTime(150, now + 0.08);
+        gain1.gain.setValueAtTime(0.3, now);
+        gain1.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+        osc1.start(now);
+        osc1.stop(now + 0.12);
+
+        // High-frequency slice
+        const osc2 = audioContext.createOscillator();
+        const gain2 = audioContext.createGain();
+        osc2.connect(gain2);
+        gain2.connect(audioContext.destination);
+        osc2.type = 'square';
+        osc2.frequency.setValueAtTime(1200, now);
+        osc2.frequency.exponentialRampToValueAtTime(300, now + 0.06);
+        gain2.gain.setValueAtTime(0.2, now);
+        gain2.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+        osc2.start(now);
+        osc2.stop(now + 0.1);
+
+        // Sharp impact noise
+        const bufferSize = audioContext.sampleRate * 0.08;
+        const buffer = audioContext.createBuffer(1, bufferSize, audioContext.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          const decay = Math.exp(-i / (bufferSize * 0.2));
+          data[i] = (Math.random() * 2 - 1) * decay * 0.8;
+        }
+        const noise = audioContext.createBufferSource();
+        noise.buffer = buffer;
+        const noiseGain = audioContext.createGain();
+        noiseGain.gain.setValueAtTime(0.3, now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+        noise.connect(noiseGain);
+        noiseGain.connect(audioContext.destination);
+        noise.start(now);
+      } catch (e) {
+        console.warn('Audio not available:', e);
+      }
+    }
+
+    function playCelebrationSound() {
+      try {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const now = audioContext.currentTime;
+
+        // Happy ascending notes
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // C, E, G, C (C major chord)
+        notes.forEach((freq, i) => {
+          const osc = audioContext.createOscillator();
+          const gain = audioContext.createGain();
+          osc.connect(gain);
+          gain.connect(audioContext.destination);
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.1);
+          gain.gain.setValueAtTime(0.2, now + i * 0.1);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.1 + 0.3);
+          osc.start(now + i * 0.1);
+          osc.stop(now + i * 0.1 + 0.3);
+        });
+
+        // Sparkle noise
+        const bufferSize = audioContext.sampleRate * 0.3;
+        const buffer = audioContext.createBuffer(1, bufferSize, audioContext.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          const decay = Math.exp(-i / (bufferSize * 0.4));
+          data[i] = (Math.random() * 2 - 1) * decay * 0.3;
+        }
+        const noise = audioContext.createBufferSource();
+        noise.buffer = buffer;
+        const noiseGain = audioContext.createGain();
+        noiseGain.gain.setValueAtTime(0.2, now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+        noise.connect(noiseGain);
+        noiseGain.connect(audioContext.destination);
+        noise.start(now);
+      } catch (e) {
+        console.warn('Audio not available:', e);
+      }
+    }
+
+    function triggerTitanEvent() {
+      body.classList.add('titan-revealed');
+      playTitanSound();
+
+      // Blast scroll sideways in an \"explosion\"
+      scrollItem.classList.add('blasted');
+
+      // Show Levi when the scroll appears
+      leviContainer.classList.add('visible');
+
+      scrollItem.addEventListener(
+        'animationend',
+        () => {
+          scrollItem.classList.remove('blasted');
+          scrollItem.classList.add('landed');
+        },
+        { once: true }
+      );
+    }
+
+    hotspot.addEventListener('click', function (e) {
+      if (titanDefeated) {
+        e.stopPropagation();
+        return false;
+      }
+      if (body.classList.contains('titan-revealed')) return;
+
+      clickCount += 1;
+
+      // Clicks 1-5: play break sound
+      playBreakSound();
+
+      if (clickCount <= 2) {
+        body.classList.remove('state-2');
+        body.classList.add('state-1');
+      } else if (clickCount <= 5) {
+        body.classList.remove('state-1');
+        body.classList.add('state-2');
+      }
+
+      if (clickCount === 5) {
+        triggerTitanEvent();
+      }
+    });
+
+    scrollItem.addEventListener('click', function (e) {
+      if (titanDefeated) {
+        e.stopPropagation();
+        return false;
+      }
+      if (!scrollItem.classList.contains('landed')) return;
+      scrollCollected = true;
+      scrollOverlay.classList.add('visible');
+    });
+
+    function startTitanDefeatSequence() {
+      // Close the dialog
+      scrollOverlay.classList.remove('visible');
+
+      // Play slash sound
+      playSlashSound();
+
+      // Start Levi attack
+      leviContainer.classList.add('attack');
+
+      const baseTime = performance.now();
+
+      // Titan background phases synced to Levi's attack
+      // Phase 1: first slash
+      setTimeout(() => {
+        body.classList.remove('titan-revealed');
+        body.classList.add('titan-phase-1');
+      }, 180);
+
+      // Phase 2: more debris
+      setTimeout(() => {
+        body.classList.remove('titan-phase-1');
+        body.classList.add('titan-phase-2');
+      }, 360);
+
+      // Phase 3: titan gone
+      setTimeout(() => {
+        body.classList.remove('titan-phase-2');
+        body.classList.add('titan-phase-3');
+        titanDefeated = true;
+        body.classList.add('titan-defeated');
+        
+        // Show heart in place of titan
+        setTimeout(() => {
+          heart.classList.add('visible');
+        }, 100);
+      }, 560);
+
+      leviContainer.addEventListener(
+        'animationend',
+        () => {
+          leviContainer.classList.remove('attack');
+        },
+        { once: true }
+      );
+    }
+
+    btnYes.addEventListener('click', startTitanDefeatSequence);
+    // If \"No\" is clicked, nothing happens
+
+    // Levi dialogue system
+    function showLeviDialogue() {
+      // Update text based on scroll collection status
+      if (scrollCollected) {
+        speechBubbleText.textContent = "Good job recruit";
+      } else {
+        speechBubbleText.textContent = "Where are these titans coming from?";
+      }
+      leviDialogueOverlay.classList.add('visible');
+      // Hide heart when dialogue is open
+      if (titanDefeated) {
+        heart.classList.remove('visible');
+      }
+    }
+
+    function hideLeviDialogue() {
+      leviDialogueOverlay.classList.remove('visible');
+      // Show heart again when dialogue is closed (if titan is defeated)
+      if (titanDefeated) {
+        heart.classList.add('visible');
+      }
+    }
+
+    // Click on Levi image to show dialogue
+    leviImage.addEventListener('click', function(e) {
+      e.stopPropagation();
+      if (leviContainer.classList.contains('visible')) {
+        showLeviDialogue();
+      }
+    });
+
+    // Dismiss dialogue by clicking anywhere (including on bubble/portrait)
+    leviDialogueOverlay.addEventListener('click', function(e) {
+      hideLeviDialogue();
+    });
+
+    // Dismiss dialogue with ESC key
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && leviDialogueOverlay.classList.contains('visible')) {
+        hideLeviDialogue();
+      }
+    });
+
+    // Heart click - celebration sound
+    heart.addEventListener('click', function(e) {
+      e.stopPropagation();
+      if (titanDefeated) {
+        playCelebrationSound();
+      }
+    });
+  </script>
+</body>
+</html>
